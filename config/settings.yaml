@@ -1,0 +1,72 @@
+sources:
+  find_a_tender:
+    enabled: true
+    # Primary UK source. Since the Procurement Act 2023 went live (24 Feb 2025)
+    # FTS carries BOTH above- and below-threshold notices for England, Wales and
+    # Northern Ireland. This is where NHS tenders run through Atamis surface.
+    base_url: "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages"
+    stages: ["tender", "planning"]
+    lookback_days: 7
+    page_limit: 100
+
+  contracts_finder:
+    enabled: true
+    # Legacy but still live. Carries pre-Feb-2025 history and some below-threshold
+    # notices that never migrated. Expect overlap with FTS — the store dedupes.
+    base_url: "https://www.contractsfinder.service.gov.uk/Published/Notices/OCDS/Search"
+    stages: ["tender"]
+    lookback_days: 7
+    page_limit: 100
+
+  ted:
+    enabled: true
+    # EU-wide, above threshold only. No auth required.
+    base_url: "https://api.ted.europa.eu/v3/notices/search"
+    scope: "ACTIVE"
+    lookback_days: 7
+    page_limit: 100
+
+  # --- Not implemented as scrapers, on purpose. See docs/ARCHITECTURE.md ---
+  # atamis:          NHS "Health Family" eSourcing portal. Salesforce-based, no
+  #                  public API, login-walled, and ToS-restricted. Everything on
+  #                  it that is legally advertisable also appears on FTS. Use FTS
+  #                  for discovery; Atamis is the *submission* layer you log into
+  #                  once a match is found. Register as a supplier there manually.
+  # base.gov.pt:     Portuguese national portal. Publishes post-award; live
+  #                  opportunities sit on acinGov / VortalGOV / Saphety / Anogov.
+  #                  Above-threshold PT notices reach TED, so TED covers the ones
+  #                  worth bidding. Below-threshold PT work needs a manual route.
+
+scoring:
+  model: "claude-sonnet-4-6"
+  # Two-stage. Stage 1 is deterministic and free; only survivors reach Claude.
+  gate_threshold: 1           # min number of CPV/keyword signals to reach Claude
+  shortlist_threshold: 65     # score >= this lands in the digest
+  autodraft_threshold: 80     # score >= this triggers a bid pack automatically
+  max_scored_per_run: 120     # cost ceiling
+
+drafting:
+  model: "claude-sonnet-4-6"
+  output_dir: "./out/bids"
+  # Sections generated. Order matches how UK buyers structure ITT response docs.
+  sections:
+    - understanding_of_requirement
+    - technical_approach
+    - relevant_experience
+    - team_and_capability
+    - delivery_plan_and_risk
+    - data_protection_and_security
+    - ai_assurance
+    - social_value
+    - assumptions_and_clarifications
+
+digest:
+  mode: "console"             # console | email
+  email:
+    to: "denis.lazarev@codex-soft.com"
+    from: "tender-radar@codex-soft.com"
+    smtp_host: "smtp.gmail.com"
+    smtp_port: 587
+
+storage:
+  db_path: "./out/tender_radar.db"

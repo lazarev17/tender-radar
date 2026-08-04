@@ -1,0 +1,312 @@
+# =============================================================================
+# CODEX SOFTWARE — BIDDING PROFILE
+# =============================================================================
+# This file does three jobs:
+#   1. HARD FILTER   — `eligibility` and `targeting` decide what we can legally
+#                      and commercially bid for, with zero LLM calls.
+#   2. SOFT MATCH    — `capabilities` + `cpv` feed the Claude relevance scorer.
+#   3. BID GROUNDING — `evidence` is the ONLY factual source the drafter may
+#                      cite. Anything not in here comes out as [GAP: ...] in
+#                      the draft. Never let a model invent a credential.
+#
+# Fields marked  status: MISSING  are deliberate. They drive the "why we lost
+# the gate" report, which is more valuable than the matches.
+# =============================================================================
+
+identity:
+  legal_name: "Example Software Ltd"            # <-- put the exact registered name
+  trading_name: "Example Software"
+  registration:
+    country: PT
+    company_number: "TODO"                # NIPC
+    vat_number: "TODO"
+  established: "TODO"                     # YYYY — drives "years trading" gates
+  headcount: 10
+  sme_status: "micro"                     # micro | small | medium — EU definition
+  registered_office:
+    city: "Almada"
+    region: "Setúbal"
+    country: "Portugal"
+  uk_presence:
+    has_uk_entity: false
+    status: MISSING
+    note: >
+      No UK-registered entity. Most UK central-government and NHS contracts do
+      not require one, but many buyers ask for a UK bank account, a UK-based
+      data-processing location, and a named UK contact. Treat as a risk flag,
+      not a blocker.
+  contact:
+    bid_owner: "TODO"
+    email: "bids@example.com"
+    timezone: "Europe/Lisbon"
+
+# -----------------------------------------------------------------------------
+# ELIGIBILITY — the gates that kill bids before anyone reads your answers.
+# The qualifier checks these against notice requirements and refuses to spend
+# Claude tokens on a tender you cannot legally win.
+# -----------------------------------------------------------------------------
+eligibility:
+  certifications:
+    - id: cyber_essentials
+      name: "Cyber Essentials"
+      status: MISSING
+      blocking: true
+      note: "Mandatory on virtually all UK public sector IT. ~£300, ~2 weeks."
+    - id: cyber_essentials_plus
+      name: "Cyber Essentials Plus"
+      status: MISSING
+      blocking: true
+      note: "Required wherever personal data is processed. ~£1.5–3k, audited."
+    - id: iso_27001
+      name: "ISO/IEC 27001"
+      status: MISSING
+      blocking: false
+      note: "Often 'or equivalent'. 4–9 months. Biggest single score uplift."
+    - id: iso_9001
+      name: "ISO 9001"
+      status: MISSING
+      blocking: false
+    - id: nhs_dspt
+      name: "NHS Data Security and Protection Toolkit"
+      status: IN_PROGRESS
+      blocking: true
+      scope: "Sector-specific. Delete if not applicable."
+    - id: dcb0129
+      name: "DCB0129 Clinical Risk Management (manufacturer)"
+      status: IN_PROGRESS
+      blocking: true
+      scope: "Required for NHS clinical software. Needs a named Clinical Safety Officer."
+  insurance:
+    professional_indemnity: { amount: null, currency: GBP, status: MISSING }
+    public_liability:       { amount: null, currency: GBP, status: MISSING }
+    employers_liability:    { amount: null, currency: GBP, status: MISSING }
+    note: "UK notices typically demand PI £1–5m, PL £5m, EL £5m. Quote before bidding."
+  financial:
+    audited_accounts_years: 0        # many gates want 2–3
+    annual_turnover: null
+    turnover_gate_rule: >
+      Buyers commonly cap contract value at 50% of annual turnover, or demand
+      turnover >= 2x contract value. Set `targeting.max_value` accordingly.
+    status: MISSING
+  frameworks:
+    - { id: g_cloud,    name: "G-Cloud 14 (Lot 2/3)",             status: MISSING, note: "Cheapest realistic route into UK public sector. Self-service application." }
+    - { id: dos,        name: "Digital Outcomes (DOS 6)",         status: MISSING, note: "Best fit for bespoke software development." }
+    - { id: nhs_sbs,    name: "NHS SBS / NOE CPC digital lots",   status: MISSING }
+    - { id: cpn,        name: "Anthropic Claude Partner Network", status: HELD, tier: "Registered", note: "Use as differentiator on AI lots." }
+  security_clearance:
+    bpss: false
+    sc: false
+    note: "No cleared staff. Auto-exclude notices requiring SC/DV."
+
+# -----------------------------------------------------------------------------
+# CAPABILITIES — what we actually sell. Feeds semantic matching.
+# -----------------------------------------------------------------------------
+capabilities:
+  primary:
+    - "Bespoke web application development (greenfield and replatforming)"
+    - "AI/LLM product engineering — RAG, agentic workflows, human-in-the-loop review"
+    - "Clinical audit and healthcare data automation"
+    - "Legacy system replacement and spreadsheet/third-party tool consolidation"
+    - "Systems integration against regulated data sources"
+    - "Multi-tenant SaaS architecture and delivery"
+  secondary:
+    - "Data pipelines, ETL and delta processing"
+    - "Reporting, analytics and management information dashboards"
+    - "API design and public-facing API delivery"
+    - "Product discovery, service design and requirements definition"
+  differentiators:
+    - "Human-in-the-loop AI design — the model suggests, a qualified human decides. Directly addresses public sector AI-assurance concerns."
+    - "Regulated-sector experience: NHS clinical data, information governance, clinical safety."
+    - "Anthropic Claude Partner Network member."
+    - "Small senior team — no offshore handoff, no account-management layer."
+  tech_stack:
+    languages:  ["TypeScript", "Python", "SQL"]
+    frontend:   ["Next.js", "React", "Tailwind CSS"]
+    backend:    ["Node.js", "FastAPI", "Prisma"]
+    data:       ["PostgreSQL", "SQLite", "sFTP/PGP bulk ingest"]
+    ai:         ["Anthropic Claude API", "RAG", "agentic orchestration"]
+    infra:      ["Docker", "CI/CD", "EU/UK-region cloud hosting"]
+    standards:  ["OCDS", "HL7-adjacent clinical extracts", "EMIS Extract Service", "Read/SNOMED coding"]
+
+# -----------------------------------------------------------------------------
+# CPV CODES — the machine-readable half of matching. Prefixes are matched
+# hierarchically, so 72 catches all IT services.
+# -----------------------------------------------------------------------------
+cpv:
+  core:
+    - { code: "72000000", label: "IT services: consulting, software development, Internet and support" }
+    - { code: "72200000", label: "Software programming and consultancy services" }
+    - { code: "72212000", label: "Programming services of application software" }
+    - { code: "72220000", label: "Systems and technical consultancy services" }
+    - { code: "72230000", label: "Custom software development services" }
+    - { code: "72240000", label: "Systems analysis and programming services" }
+    - { code: "72250000", label: "System and support services" }
+    - { code: "72260000", label: "Software-related services" }
+    - { code: "72300000", label: "Data services" }
+    - { code: "72322000", label: "Data management services" }
+    - { code: "72400000", label: "Internet services" }
+    - { code: "72500000", label: "Computer-related services" }
+    - { code: "48000000", label: "Software package and information systems" }
+  adjacent:
+    - { code: "48180000", label: "Medical software package" }
+    - { code: "48814000", label: "Medical information systems" }
+    - { code: "72224000", label: "Project management consultancy services" }
+    - { code: "79421000", label: "Project-management services other than construction" }
+    - { code: "85100000", label: "Health services" }   # only when the deliverable is software
+  excluded:
+    - { code: "35000000", label: "Security, fire-fighting, police and defence equipment" }
+    - { code: "45000000", label: "Construction work" }
+    - { code: "50000000", label: "Repair and maintenance services" }
+
+# -----------------------------------------------------------------------------
+# TARGETING — commercial reality filter.
+# -----------------------------------------------------------------------------
+targeting:
+  countries: ["GB", "PT", "IE", "NL", "ES", "BE", "LU", "DE", "SE", "DK", "FI", "EE", "LT", "LV"]
+  currencies_accepted: ["GBP", "EUR"]
+  min_value: 25000            # below this, bid cost exceeds margin
+  max_value: 1500000          # above this, we fail financial standing
+  max_contract_months: 48
+  min_days_to_deadline: 10    # anything tighter, we cannot produce a quality bid
+  delivery_modes: ["remote", "hybrid"]
+  onsite_tolerance_days_per_month: 4
+  languages: ["en", "pt", "es"]
+  hard_exclusions:
+    - "defence and military"
+    - "nuclear"
+    - "policing, surveillance and biometric identification"
+    - "gambling"
+    - "contracts requiring SC or DV clearance"
+    - "contracts requiring physical presence >4 days/month"
+    - "pure staff augmentation / body-shopping day-rate lots"
+    - "hardware supply or reselling"
+
+# -----------------------------------------------------------------------------
+# EVIDENCE LIBRARY — the grounding corpus for bid drafting.
+# RULE: the drafter may only assert something that traces to an entry here.
+# Every claim carries `verified` and `publishable`. If publishable is false the
+# draft anonymises it ("a UK healthcare provider") instead of naming the client.
+# -----------------------------------------------------------------------------
+evidence:
+  - id: EV-001
+    title: "Example — AI-assisted assessment platform"
+    client: "TODO — client name"
+    client_type: "NHS provider"
+    publishable: false        # pending PHL comms/IG sign-off
+    verified: true
+    period: "ongoing"
+    value_band: null
+    role: "Prime — product, architecture and delivery"
+    problem: >
+      Clinical audit at scale was manual: clinicians reviewed consultation
+      records by hand against audit criteria, which was slow, inconsistent
+      between reviewers, and impossible to run across a full caseload.
+    solution: >
+      A multi-tenant SaaS platform that ingests bulk clinical extracts, applies
+      LLM-based assessment against configurable audit criteria, and presents
+      every judgement to a qualified clinician for confirmation or override.
+      The model never issues a final determination — it drafts, the clinician
+      decides.
+    outcomes:
+      - "95% agreement between the model's assessment and the clinician's final decision"
+      - "Full-caseload audit coverage in place of sampled manual review"
+      - "Deployed and in live use with a paying NHS provider"
+    tech: ["Multi-tenant PostgreSQL", "Anthropic Claude API", "sFTP/PGP bulk ingest", "EMIS Extract Service"]
+    themes: ["AI", "healthcare", "clinical safety", "regulated data", "human-in-the-loop", "SaaS", "multi-tenancy"]
+    reference_contact: "TODO — named sponsor, willing to take a reference call"
+
+  - id: EV-002
+    title: "Example — operational management platform"
+    client: "TODO — client name"
+    client_type: "Private sector SME"
+    publishable: true
+    verified: true
+    period: "TODO"
+    value_band: null
+    role: "Prime — full-stack design and build"
+    problem: >
+      Operations ran on spreadsheets plus a third-party commercial platform,
+      with a separately outsourced public website that duplicated and drifted
+      from the operational data.
+    solution: >
+      A bespoke platform covering inventory, sales pipeline, CRM, pricing,
+      compliance and reporting across 30+ data entities, plus a purpose-built
+      Website API that made the platform the single source of truth for the
+      public site — retiring the outsourced website vendor entirely.
+    outcomes:
+      - "Replaced spreadsheets and two third-party vendors with one system"
+      - "30+ data entities modelled in a single operational platform"
+      - "Public website served from the operational system via a purpose-built API"
+      - "TODO — quantify: vendor cost removed, contacts migrated, build duration, test coverage"
+    tech: ["Next.js 16", "TypeScript", "PostgreSQL", "Prisma", "Tailwind CSS"]
+    themes: ["legacy replacement", "CRM", "inventory", "API", "data consolidation", "SME"]
+    reference_contact: "TODO"
+
+  - id: EV-003
+    title: "Example — bulk data integration architecture"
+    client: "TODO — client name"
+    client_type: "NHS provider"
+    publishable: false
+    verified: true
+    period: "2026"
+    role: "Architecture and specification"
+    problem: >
+      Ingesting bulk GP clinical extracts into a multi-tenant platform where a
+      single tenant may represent one practice or a federation of many.
+    solution: >
+      Many-to-many tenant-to-organisation model via an explicit junction table,
+      a single canonical raw store keyed on organisation GUID, row-level
+      security enforced at the database layer, and timestamp-driven delta
+      processing. Full field-level transform specification produced covering
+      consultations, observations, clinical coding and prescribing.
+    outcomes:
+      - "Field-level transform specification covering the full clinical record"
+      - "Row-level tenant isolation design for regulated multi-tenant data"
+    tech: ["EMIS Extract Service", "PostgreSQL", "Read codes", "delta processing"]
+    themes: ["integration", "NHS", "data architecture", "information governance", "multi-tenancy"]
+
+# -----------------------------------------------------------------------------
+# PERSONNEL — used for "team and capability" bid sections. Named CVs matter;
+# generic headcount does not.
+# -----------------------------------------------------------------------------
+personnel:
+  team_size: 10
+  roles:
+    - { role: "Product lead", count: 1, note: "7–10 years product experience; owns discovery, spec and delivery governance" }
+    - { role: "Full-stack engineers", count: null, note: "TODO — split senior/mid" }
+    - { role: "Clinical Safety Officer", count: 0, status: MISSING, note: "Required for DCB0129. Contract-in is acceptable to most buyers." }
+  certifications_held:
+    - { name: "Anthropic Claude certified practitioners", count: 0, target: 10, note: "In progress — training plan running" }
+
+# -----------------------------------------------------------------------------
+# POLICY POSITIONS — pre-written answers to the questions every UK notice asks.
+# The drafter reuses these verbatim rather than regenerating them each time.
+# -----------------------------------------------------------------------------
+policies:
+  social_value:
+    status: MISSING
+    note: >
+      UK contracts weight social value at 10% minimum and it is scored, not
+      pass/fail. A 10-person Portuguese firm needs a credible, specific answer
+      (UK apprenticeship or placement commitment, open-source contribution,
+      local-authority-area hiring) or it loses 10 points by default.
+  data_protection:
+    text: >
+      Codex Software operates under UK GDPR and EU GDPR. Data processed on
+      behalf of UK public sector clients is held in UK or EU regions. Personal
+      data is not used to train third-party models; the Anthropic API is used
+      under commercial terms that exclude training on customer data.
+    verified: true
+  ai_assurance:
+    text: >
+      All AI-assisted decisioning is designed suggest-not-decide: the model
+      produces a draft assessment with its supporting evidence, and a qualified
+      human confirms, amends or rejects it before any outcome takes effect.
+      Every model output and every human override is logged for audit.
+    verified: true
+  environmental:
+    status: MISSING
+    note: "UK central government requires a Carbon Reduction Plan for contracts >£5m. Below that, still commonly scored."
+  modern_slavery:
+    status: MISSING
+    note: "Statement not legally required below £36m turnover, but often requested as a policy."
