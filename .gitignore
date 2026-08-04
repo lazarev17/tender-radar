@@ -6,4 +6,3 @@ __pycache__/
 # Real bidding profile — contains commercially sensitive gaps
 # (missing certifications, insurance levels, turnover, unpublishable clients).
 # Commit config/company_profile.example.yaml instead.
-config/company_profile.yaml
