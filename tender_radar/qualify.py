@@ -33,13 +33,13 @@ CAPABILITY_KEYWORDS = [
 ]
 
 EXCLUSION_PATTERNS = [
-    (r"\b(security clearance|sc cleared|dv cleared|developed vetting|bpss)\b", "requires security clearance"),
-    (r"\b(defence|military|weapons|munitions|armed forces)\b", "defence sector — excluded"),
-    (r"\b(nuclear|decommissioning of reactor)\b", "nuclear sector — excluded"),
-    (r"\b(gambling|betting|casino)\b", "gambling sector — excluded"),
-    (r"\b(facial recognition|biometric surveillance|covert surveillance)\b", "surveillance — excluded"),
-    (r"\b(supply of (laptops|hardware|servers|devices)|hardware reseller|equipment supply)\b", "hardware supply — excluded"),
-    (r"\b(body ?shop|staff augmentation|temporary staffing|recruitment agency)\b", "staff augmentation — excluded"),
+    (r"\b(security clearance|sc cleared|dv cleared|developed vetting|bpss)\b", "Requires security clearance"),
+    (r"\b(defence|military|weapons|munitions|armed forces)\b", "Defence sector — excluded"),
+    (r"\b(nuclear|decommissioning of reactor)\b", "Nuclear sector — excluded"),
+    (r"\b(gambling|betting|casino)\b", "Gambling sector — excluded"),
+    (r"\b(facial recognition|biometric surveillance|covert surveillance)\b", "Surveillance — excluded"),
+    (r"\b(supply of (laptops|hardware|servers|devices)|hardware reseller|equipment supply)\b", "Hardware supply — excluded"),
+    (r"\b(body ?shop|staff augmentation|temporary staffing|recruitment agency)\b", "Staff augmentation — excluded"),
 ]
 
 # Requirements that appear in notices and map to profile gaps.
@@ -60,6 +60,14 @@ FRAMEWORK_PATTERNS = [
 
 def _cert_status() -> dict[str, str]:
     return {c["id"]: c.get("status", "MISSING") for c in profile()["eligibility"].get("certifications", [])}
+
+
+def _cert_names() -> dict[str, str]:
+    return {c["id"]: c.get("name", c["id"]) for c in profile()["eligibility"].get("certifications", [])}
+
+
+def _framework_names() -> dict[str, str]:
+    return {f["id"]: f.get("name", f["id"]) for f in profile()["eligibility"].get("frameworks", [])}
 
 
 def _framework_status() -> dict[str, str]:
@@ -92,7 +100,7 @@ def qualify(t: Tender) -> Tender:
         elif any(stripped.startswith(p) or p.startswith(stripped) for p in adjacent):
             signals.append(f"cpv:adjacent:{code}")
         elif any(stripped.startswith(p) for p in excluded):
-            blockers.append(f"excluded CPV {code}")
+            blockers.append(f"Excluded CPV {code}")
 
     # --- keyword match -----------------------------------------------------
     for kw in CAPABILITY_KEYWORDS:
@@ -108,23 +116,23 @@ def qualify(t: Tender) -> Tender:
     days = t.days_to_deadline
     if days is not None:
         if days < 0:
-            blockers.append("deadline passed")
+            blockers.append("Deadline passed")
         elif days < int(tgt.get("min_days_to_deadline", 10)):
-            blockers.append(f"only {days} days to deadline — too tight for a quality bid")
+            blockers.append(f"Only {days} days to deadline — too tight for a quality bid")
 
     # --- value -------------------------------------------------------------
     gbp = _value_in_gbp(t)
     if gbp is not None:
         if gbp < float(tgt.get("min_value", 0)):
-            blockers.append(f"value ~£{gbp:,.0f} below floor")
+            blockers.append(f"Value ~£{gbp:,.0f} below our floor")
         elif gbp > float(tgt.get("max_value", 1e12)):
-            blockers.append(f"value ~£{gbp:,.0f} above our financial standing ceiling")
+            blockers.append(f"Value ~£{gbp:,.0f} above our financial standing ceiling")
 
     # --- geography ---------------------------------------------------------
     if t.buyer_country:
         code = _country_code(t.buyer_country)
         if code and code not in tgt.get("countries", []):
-            blockers.append(f"buyer country {code} outside target list")
+            blockers.append(f"Buyer country {code} outside target list")
 
     # --- certification gates ----------------------------------------------
     certs = _cert_status()
@@ -132,7 +140,7 @@ def qualify(t: Tender) -> Tender:
         if re.search(pattern, text):
             status = certs.get(cert_id, "MISSING")
             if status == "MISSING":
-                blockers.append(f"requires {cert_id} — we do not hold it")
+                blockers.append(f"Requires {_cert_names().get(cert_id, cert_id)} — not held")
             elif status == "IN_PROGRESS":
                 signals.append(f"gate-risk:{cert_id}:in-progress")
 
@@ -140,7 +148,7 @@ def qualify(t: Tender) -> Tender:
     fws = _framework_status()
     for pattern, fw_id in FRAMEWORK_PATTERNS:
         if re.search(pattern, text) and fws.get(fw_id) != "HELD":
-            blockers.append(f"call-off under {fw_id} — we are not on that framework")
+            blockers.append(f"Call-off under {_framework_names().get(fw_id, fw_id)} — not on that framework")
 
     t.gate_signals = sorted(set(signals))
     t.blockers = sorted(set(blockers))

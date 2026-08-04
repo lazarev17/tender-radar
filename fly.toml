@@ -1,0 +1,37 @@
+app = "tender-radar"
+primary_region = "lhr"          # London — closest to the UK portals you poll
+
+[build]
+
+[env]
+  TENDER_RADAR_DB  = "/data/tender_radar.db"
+  TENDER_RADAR_OUT = "/data/bids"
+  SCAN_HOUR_UTC    = "6"        # daily scan at 06:00 UTC; unset to disable
+  SCAN_LOOKBACK_DAYS = "3"
+
+[[mounts]]
+  source      = "tender_data"
+  destination = "/data"
+
+[http_service]
+  internal_port        = 8080
+  force_https          = true
+  auto_stop_machines   = "suspend"
+  auto_start_machines  = true
+  min_machines_running = 1       # must stay 1: a stopped machine cannot run the daily scan
+
+  [http_service.concurrency]
+    type       = "requests"
+    hard_limit = 25
+    soft_limit = 20
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+[checks.health]
+  type     = "http"
+  port     = 8080
+  path     = "/healthz"
+  interval = "30s"
+  timeout  = "5s"

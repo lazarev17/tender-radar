@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Tender Radar{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Public+Sans:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+
+<header class="masthead">
+  <a class="wordmark" href="/">
+    <span class="wordmark__name">Tender Radar</span>
+    <span class="wordmark__sub">public procurement register &mdash; Codex Software</span>
+  </a>
+  <nav class="masthead__nav">
+    <a href="/">Board</a>
+    <a href="/blockers">Blockers</a>
+  </nav>
+</header>
+
+<main class="sheet">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="colophon">
+  <span>Drafts are machine-generated and unverified. Nothing here has been submitted to a buyer.</span>
+  <span class="mono">{{ now.strftime('%Y-%m-%d %H:%MZ') }}</span>
+</footer>
+
+</body>
+</html>

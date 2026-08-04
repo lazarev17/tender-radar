@@ -90,3 +90,51 @@ case you download them manually and the drafter works from the notice alone.
 - **Section templates per buyer type** — NHS, local authority, and central
   government ITTs have different standard section sets. `drafting.sections` is
   a flat list today; keying it by buyer type is a small change.
+
+---
+
+# The dashboard
+
+## Why server-rendered
+
+The UI is FastAPI + Jinja in the same process, reading the same SQLite file the
+CLI writes. No API layer, no build step, no separate frontend deploy. For a
+single-operator tool with maybe a hundred rows on screen, an SPA would add a
+build pipeline and a second deploy target to solve a problem that does not
+exist here.
+
+## Why "Rejected" is a first-class view
+
+Most dashboards hide what they filtered out. Here the rejections are the more
+useful half: they are the only evidence-based answer to "which missing
+certification is costing us the most work". The rejection stamp is deliberately
+the loudest element on the page — the tool's main job is saying no, and it
+should look like it means it.
+
+## Long work never runs in a request
+
+Both `scan` and `draft` shell out to the CLI as background asyncio tasks and
+report state through an in-memory `JOBS` dict. Restarting the process loses the
+job state but not the work — that is committed to SQLite and the filesystem
+before the task ends. A scan takes a minute or two; a bid pack takes several.
+
+## Scheduling
+
+`SCAN_HOUR_UTC` starts an in-process loop that runs the daily scan. One process,
+one database, no cron container. The cost is that `min_machines_running` must
+stay at 1 — a suspended machine cannot wake itself to run a scan.
+
+If you would rather not run a server at all, the GitHub Actions workflow does
+the same scan on a schedule and emails the digest. The two approaches use
+separate databases, so pick one; running both gives you duplicate first-sightings.
+
+## Auth
+
+HTTP Basic against `WEB_USER` / `WEB_PASSWORD`, compared with
+`secrets.compare_digest`. The app refuses to start without both set. This is
+appropriate for one operator behind HTTPS and nothing more — if the team needs
+access, put it behind an identity proxy rather than growing a user table here.
+
+The bidding profile never enters the image. It is supplied as `PROFILE_YAML` and
+written at boot, so the built container is not itself a document describing your
+commercial weaknesses.

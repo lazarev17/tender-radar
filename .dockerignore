@@ -1,0 +1,9 @@
+.git
+.github
+out
+docs
+__pycache__
+*.pyc
+.env
+config/company_profile.yaml
+README.md

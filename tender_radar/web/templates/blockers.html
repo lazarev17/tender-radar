@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Blockers &mdash; Tender Radar{% endblock %}
+{% block content %}
+
+<header class="pagehead">
+  <p class="eyebrow">Ranked by opportunities lost</p>
+  <h1>What is stopping us bidding</h1>
+  <p class="lede">Every reason a tender was rejected before it reached scoring,
+    counted across {{ total }} gated {{ 'record' if total == 1 else 'records' }}.
+    Items naming a certification or framework are the ones you can buy your way past.</p>
+</header>
+
+{% if not ranked %}
+  <div class="empty">
+    <p class="empty__head">Nothing gated yet.</p>
+    <p>Run a scan with a 14&ndash;30 day look-back. This page needs a fortnight of
+       data before it says anything you should act on.</p>
+  </div>
+{% else %}
+<ol class="ranks">
+  {% for reason, count in ranked[:20] %}
+  <li class="rank">
+    <span class="rank__n mono">{{ loop.index }}</span>
+    <span class="rank__label">{{ reason }}</span>
+    <span class="rank__bar" style="--w: {{ (count / top * 100)|round }}%"></span>
+    <span class="rank__count mono">{{ count }}</span>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+
+<section class="block">
+  <h2 class="eyebrow">Accreditation</h2>
+  <table class="grid">
+    <thead><tr><th>Certification</th><th>Status</th><th>Blocking</th></tr></thead>
+    <tbody>
+    {% for c in certs %}
+      <tr>
+        <td>{{ c.name }}{% if c.note %}<span class="grid__note">{{ c.note }}</span>{% endif %}</td>
+        <td class="mono status status--{{ c.status|lower }}">{{ c.status.replace('_',' ')|lower }}</td>
+        <td class="mono">{{ 'yes' if c.blocking else 'no' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="block">
+  <h2 class="eyebrow">Framework routes</h2>
+  <table class="grid">
+    <tbody>
+    {% for f in frameworks %}
+      <tr>
+        <td>{{ f.name }}{% if f.note %}<span class="grid__note">{{ f.note }}</span>{% endif %}</td>
+        <td class="mono status status--{{ f.status|lower }}">{{ f.status|lower }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="block">
+  <h2 class="eyebrow">Evidence library</h2>
+  <p class="aside">The drafter can only claim what is here. An entry that is not
+    publishable gets anonymised in every bid; an entry without a named referee
+    cannot survive a buyer's reference check.</p>
+  <table class="grid">
+    <tbody>
+    {% for e in evidence %}
+      <tr>
+        <td><span class="mono dim">{{ e.id }}</span> {{ e.title }}</td>
+        <td class="mono">{% if e.publishable %}<span class="status status--held">nameable</span>
+            {% else %}<span class="status status--missing">anonymised</span>{% endif %}</td>
+        <td class="mono">{% if e.reference_contact and not e.reference_contact.startswith('TODO') %}
+            <span class="status status--held">referee</span>
+            {% else %}<span class="status status--missing">no referee</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% endblock %}

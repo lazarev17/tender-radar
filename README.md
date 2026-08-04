@@ -43,6 +43,66 @@ Cron it:
 
 ---
 
+## Dashboard
+
+```bash
+export WEB_USER=you WEB_PASSWORD=something-long
+uvicorn tender_radar.web.app:app --reload --port 8000
+```
+
+Three views:
+
+- **Board** — what cleared the gate, ordered by deadline rather than score,
+  because the constraint is time not opportunity. Bid/pass decisions are
+  recorded per tender.
+- **Rejected** — everything the gate killed, with the reason stamped on it.
+  The most useful screen in the app.
+- **Blockers** — the rejection reasons ranked by how many opportunities each one
+  cost, next to your accreditation and evidence status. This is the screen that
+  tells you what to fix.
+
+## Deploying
+
+**Fly.io** — a `fly.toml` and `Dockerfile` are included. SQLite on a mounted
+volume, one small machine, roughly $3–5/month.
+
+```bash
+fly launch --no-deploy            # accept the bundled fly.toml
+fly volumes create tender_data --size 1 --region lhr
+
+fly secrets set \
+  ANTHROPIC_API_KEY="sk-ant-..." \
+  WEB_USER="you" \
+  WEB_PASSWORD="$(openssl rand -base64 24)" \
+  PROFILE_YAML="$(cat config/company_profile.yaml)"
+
+fly deploy
+fly open
+```
+
+`SCAN_HOUR_UTC` in `fly.toml` runs the scan daily inside the app. Keep
+`min_machines_running = 1` — a suspended machine cannot wake itself to scan.
+
+**Anything else with a Docker runtime** works the same way (Railway, Render,
+Hetzner, a VPS): mount a volume at `/data`, set the four secrets above, expose
+8080. The only real requirement is persistent disk — SQLite on ephemeral storage
+means every restart re-notifies you about tenders you already dismissed.
+
+**Or skip the server.** The GitHub Actions workflow runs the same scan on a
+schedule and emails the digest, with no host to pay for or patch. You lose the
+board and the decision tracking. Pick one — running both gives you two
+databases and duplicate first-sightings.
+
+Two things the deployment does deliberately:
+
+- **The dashboard will not start without `WEB_USER` and `WEB_PASSWORD`.** It
+  exposes your entire bid pipeline, scoring rationale, and capability gaps.
+- **The bidding profile is never baked into the image.** It arrives as
+  `PROFILE_YAML` and is written at boot, so the container is not itself a
+  document describing your commercial weaknesses.
+
+---
+
 ## The three pieces
 
 ### 1. Sources

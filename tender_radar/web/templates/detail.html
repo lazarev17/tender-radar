@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ t.title[:60] }} &mdash; Tender Radar{% endblock %}
+{% block content %}
+
+<a class="backlink" href="/">&larr; Board</a>
+
+<article class="record">
+
+  <header class="record__head">
+    <p class="eyebrow">{{ t.source }} &middot; {{ t.source_id }}{% if t.ocid %} &middot; {{ t.ocid }}{% endif %}</p>
+    <h1>{{ t.title }}</h1>
+    <p class="record__buyer">{{ t.buyer_name or 'Buyer not stated' }}{% if t.buyer_country %}, {{ t.buyer_country }}{% endif %}</p>
+  </header>
+
+  <dl class="facts">
+    <div><dt>Score</dt><dd class="mono">{% if t.score is not none %}{{ t.score }}/100{% else %}not scored{% endif %}</dd></div>
+    <div><dt>Deadline</dt><dd class="mono">{% if t.deadline %}{{ t.deadline[:16].replace('T',' ') }}{% else %}not stated{% endif %}</dd></div>
+    <div><dt>Days left</dt><dd class="mono {% if t.days is not none and t.days <= 7 %}urgent{% endif %}">{% if t.days is not none %}{{ t.days }}{% else %}&mdash;{% endif %}</dd></div>
+    <div><dt>Value</dt><dd class="mono">{% if t.value_amount %}{{ '{:,.0f}'.format(t.value_amount) }} {{ t.value_currency or '' }}{% else %}not stated{% endif %}</dd></div>
+    <div><dt>CPV</dt><dd class="mono">{{ t.cpv_codes|join(', ') or '&mdash;'|safe }}</dd></div>
+    <div><dt>First seen</dt><dd class="mono">{{ t.first_seen[:10] }}</dd></div>
+  </dl>
+
+  {% if t.score_reason %}
+    <p class="verdict">{{ t.score_reason }}</p>
+  {% endif %}
+
+  {% if t.blockers %}
+  <section class="block">
+    <h2 class="eyebrow">Why this is gated</h2>
+    <ul class="stamps">
+      {% for b in t.blockers %}<li class="stamp stamp--inline">{{ b }}</li>{% endfor %}
+    </ul>
+    <p class="aside">Blockers come from the profile, not from the buyer. Change
+      <code>config/company_profile.yaml</code> and rescan if one of these is out of date.</p>
+  </section>
+  {% endif %}
+
+  {% if matched %}
+  <section class="block">
+    <h2 class="eyebrow">Evidence the scorer matched</h2>
+    {% for e in matched %}
+      <div class="evidence">
+        <p class="evidence__id mono">{{ e.id }}{% if not e.publishable %}
+          <span class="tag tag--warn">not publishable</span>{% endif %}</p>
+        <h3>{{ e.title }}</h3>
+        <p>{{ e.problem }}</p>
+      </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if t.gate_signals %}
+  <section class="block">
+    <h2 class="eyebrow">Gate signals</h2>
+    <ul class="signals signals--wrap">
+      {% for s in t.gate_signals %}<li class="mono">{{ s }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="block actions">
+    <h2 class="eyebrow">Decide</h2>
+    <div class="actions__row">
+      <form method="post" action="/tender/{{ t.key }}/decision">
+        <input type="hidden" name="decision" value="bid">
+        <button type="submit" class="btn btn--go" {% if t.decision == 'bid' %}disabled{% endif %}>
+          {% if t.decision == 'bid' %}Bidding{% else %}Bid on this{% endif %}
+        </button>
+      </form>
+      <form method="post" action="/tender/{{ t.key }}/decision">
+        <input type="hidden" name="decision" value="pass">
+        <button type="submit" class="btn" {% if t.decision == 'pass' %}disabled{% endif %}>
+          {% if t.decision == 'pass' %}Passed{% else %}Pass{% endif %}
+        </button>
+      </form>
+      {% if t.decision %}
+      <form method="post" action="/tender/{{ t.key }}/decision">
+        <input type="hidden" name="decision" value="clear">
+        <button type="submit" class="btn btn--quiet">Undo</button>
+      </form>
+      {% endif %}
+      {% if t.url %}<a class="btn btn--quiet" href="{{ t.url }}" rel="noreferrer">Open the notice</a>{% endif %}
+    </div>
+  </section>
+
+  <section class="block">
+    <h2 class="eyebrow">Bid pack</h2>
+    {% if job and job.state == 'running' %}
+      <p class="aside">Drafting. This calls Claude several times and takes a few minutes &mdash; reload to check.</p>
+    {% elif job and job.state == 'failed' %}
+      <div class="notice notice--bad"><strong>Drafting failed.</strong><pre class="log">{{ job.log[-1200:] }}</pre></div>
+    {% elif t.drafted_at %}
+      <p class="aside">Last drafted {{ t.drafted_at[:16].replace('T',' ') }}. Files are written to
+        <code>{{ packs and 'out/bids/' or 'the drafting output directory' }}</code> on the server.</p>
+      {% if packs %}<ul class="files">{% for p in packs %}<li class="mono">{{ p }}</li>{% endfor %}</ul>{% endif %}
+    {% endif %}
+    <form method="post" action="/tender/{{ t.key }}/draft">
+      <button type="submit" class="btn" {% if job and job.state == 'running' %}disabled{% endif %}>
+        {% if t.drafted_at %}Draft again{% else %}Draft a bid pack{% endif %}
+      </button>
+    </form>
+    <p class="aside">Output opens with a compliance matrix and a gap register. Every
+      unsupported claim is marked and the file is watermarked not for submission.</p>
+  </section>
+
+</article>
+{% endblock %}

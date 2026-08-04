@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from datetime import datetime, timedelta, timezone
 
 import click
@@ -30,7 +31,8 @@ log = logging.getLogger("tender_radar")
 
 
 def _store() -> Store:
-    return Store(settings()["storage"]["db_path"])
+    import os
+    return Store(os.getenv("TENDER_RADAR_DB", settings()["storage"]["db_path"]))
 
 
 @click.group()
@@ -154,7 +156,7 @@ def draft(key: str, no_documents: bool) -> None:
     console.print(f"[cyan]Drafting bid pack for:[/] {t.title}")
     pack = BidDrafter().build(t, with_documents=not no_documents)
 
-    out = settings()["drafting"]["output_dir"]
+    out = os.getenv("TENDER_RADAR_OUT", settings()["drafting"]["output_dir"])
     docx_path = render_docx(pack, out)
     md_path = render_markdown(pack, out)
     store.mark(key, "drafted_at")
