@@ -20,4 +20,4 @@ ENV TENDER_RADAR_OUT=/data/bids
 
 EXPOSE 8080
 ENTRYPOINT ["./docker-entrypoint.sh"]
-CMD ["uvicorn", "tender_radar.web.app:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["sh", "-c", "uvicorn tender_radar.web.app:app --host 0.0.0.0 --port ${PORT:-8080}"]
